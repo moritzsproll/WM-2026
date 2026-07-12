@@ -1,0 +1,4 @@
+video_id,match_id,video_title,channel_name,published_at,video_url,search_query,selection_rank
+VIDEO_ID_1,12345,Beispieltitel 1,Beispielkanal,2026-06-20T22:00:00Z,https://www.youtube.com/watch?v=VIDEO_ID_1,Team A vs Team B World Cup 2026,1
+VIDEO_ID_2,12345,Beispieltitel 2,Beispielkanal,2026-06-20T22:05:00Z,https://www.youtube.com/watch?v=VIDEO_ID_2,Team A vs Team B World Cup 2026,2
+VIDEO_ID_3,12345,Beispieltitel 3,Beispielkanal,2026-06-20T22:10:00Z,https://www.youtube.com/watch?v=VIDEO_ID_3,Team A vs Team B World Cup 2026,3

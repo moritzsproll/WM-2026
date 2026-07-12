@@ -1,0 +1,106 @@
+# WM-Fanreaktionen – Datenkern
+
+Dieses Projekt sammelt und verbindet Daten zu **allen Spielen einer Weltmeisterschaft**.
+Es enthält bewusst noch keine Sentiment- oder Textanalyse.
+
+## Datenfluss
+
+```text
+football-data.org -> teams + matches
+Bluesky API       -> bluesky_posts_raw -> reactions
+YouTube-Team      -> youtube_videos + youtube_comments_raw -> reactions
+```
+
+Alle Quellen werden über `match_id` mit einem Spiel verbunden. SQLite ist die
+zentrale Datenhaltung; JSON und CSV dienen als Rohdaten bzw. Austauschformat.
+Über `export_all_tables()` werden alle Datenbanktabellen zusätzlich als CSV in
+`data/exports/` geschrieben. SQLite bleibt dabei die maßgebliche Quelle.
+
+## Tabellen
+
+- `teams`: Mannschaften
+- `team_aliases`: alternative Namen wie Germany, Deutschland und GER
+- `matches`: Spiele und getrennte Ergebnisse für reguläre Spielzeit,
+  Verlängerung und Elfmeterschießen
+- `bluesky_posts_raw`: noch nicht normalisierte Bluesky-Treffer
+- `bluesky_search_hits`: Zuordnung eines Posts zu Match und Suchanfrage
+- `bluesky_post_validation`: Annahme/Ablehnung mit Grund und Inhaltsmarkierung
+- `youtube_videos`: statische Zuordnung eines Videos zu einem Match
+- `youtube_comments_raw`: importierte YouTube-Kommentare
+- `reactions`: validierte, gemeinsame Tabelle beider Plattformen
+- `reaction_matches`: erlaubt die Zuordnung eines Inhalts zu mehreren Matches
+- `collection_runs`: Fortschritt, Fehler und Zählwerte der Bluesky-Batchläufe
+
+## Einrichtung
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Trage den football-data.org-Schlüssel in `.env` ein. Die Datei wird von Git
+ignoriert. Alternativ kannst du die Variable vor Jupyter setzen:
+
+```powershell
+$env:FOOTBALL_DATA_API_KEY = "DEIN_SCHLUESSEL"
+jupyter lab
+```
+
+Für die authentifizierte Bluesky-Suche ergänze in `.env` deinen Handle und ein
+separat in Bluesky erzeugtes **App-Passwort**. Verwende niemals dein normales
+Bluesky-Passwort:
+
+```text
+BLUESKY_HANDLE=dein_handle.bsky.social
+BLUESKY_APP_PASSWORD=dein-app-passwort
+```
+
+## Reihenfolge
+
+1. `notebooks/01_football_data.ipynb`: Datenbank erstellen und WM-Spiele laden.
+2. `notebooks/02_bluesky.ipynb`: Suchvarianten an einem Match testen.
+3. `notebooks/03_integration.ipynb`: YouTube-CSV-Dateien prüfen und übernehmen.
+4. `notebooks/04_bluesky_batch.ipynb`: erst drei, danach alle beendeten Matches sammeln.
+
+Die Batch-Sammlung überspringt bereits vollständig abgeschlossene Matches.
+Fehlgeschlagene oder partielle Läufe werden in `collection_runs` dokumentiert
+und können beim nächsten Start fortgesetzt werden.
+
+Die YouTube-Kollegen erhalten:
+
+- `data/exports/match_catalog.csv`
+- `contracts/youtube_videos_template.csv`
+- `contracts/youtube_comments_template.csv`
+- `YOUTUBE_DATA_CONTRACT.md`
+
+Sie liefern `youtube_videos.csv` und `youtube_comments.csv` im gleichen Format
+zurück. Jede Videozeile muss eine `match_id` aus dem Match-Katalog enthalten.
+Standardmäßig werden pro Match genau drei Videos mit den Rängen 1, 2 und 3
+verlangt. Kommentar-IDs, Video-IDs, Zeitstempel und Zähler werden validiert.
+
+## Datenqualität
+
+Ein Bluesky-Post wird nur übernommen, wenn mindestens ein Alias beider Teams im
+Text steht und `created_at` innerhalb von 24 Stunden vor bzw. nach Anpfiff liegt.
+Ablehnungen erhalten einen Grund wie `missing_team_alias`,
+`outside_time_window` oder `invalid_created_at`. Mögliche News-/Botquellen
+werden als `possible_news` bzw. `possible_bot` markiert, aber nicht gelöscht.
+
+Automatisch gepflegt werden offizielle Teamnamen, Kürzel, akzentfreie Varianten
+und einige verbreitete lokale Namen. Weitere Aliase können über
+`contracts/team_aliases_additional.csv` ergänzt werden.
+
+## Tests
+
+```powershell
+python -m pytest -q
+```
+
+## Wichtige Abgrenzung
+
+Die öffentliche historische Bluesky-Suche ist keine Garantie für eine
+vollständige Erfassung aller Posts. Suchtreffer, Suchanfragen und Validierung
+werden deshalb getrennt gespeichert. Die Daten stellen eine über die
+Bluesky-Suche erreichbare Stichprobe dar.
