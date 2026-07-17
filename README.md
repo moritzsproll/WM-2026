@@ -80,6 +80,33 @@ zurück. Jede Videozeile muss eine `match_id` aus dem Match-Katalog enthalten.
 Standardmäßig werden pro Match genau drei Videos mit den Rängen 1, 2 und 3
 verlangt. Kommentar-IDs, Video-IDs, Zeitstempel und Zähler werden validiert.
 
+### YouTube-Sammlung für beendete Spiele
+
+Das Skript `scripts/collect_youtube_finished_matches.py` sammelt für alle
+beendeten Spiele aus `data/exports/match_catalog.csv` jeweils drei Videos und
+die öffentlich verfügbaren Top-Level-Kommentare. Als Videoquellen werden nur
+die Kanäle `FIFA`, `MAGENTA SPORT`, `Sportschau Fußball` und
+`sportstudio fußball` berücksichtigt.
+
+Der YouTube-Schlüssel wird aus `YOUTUBE_API_KEY` oder `GOOGLE_API_KEY` gelesen:
+
+```powershell
+$env:YOUTUBE_API_KEY = "DEIN_SCHLUESSEL"
+python scripts/collect_youtube_finished_matches.py
+```
+
+Die offiziellen Lieferdateien werden hier geschrieben:
+
+```text
+data/raw/youtube/youtube_videos.csv
+data/raw/youtube/youtube_comments.csv
+```
+
+Zusätzlich dokumentiert `data/raw/youtube/youtube_video_candidates_report.csv`,
+welche drei Videos pro Spiel ausgewählt wurden. Antworten auf Kommentare werden
+nicht als eigene Zeilen gespeichert; ihre Anzahl steht wie im Datenvertrag
+vorgesehen in `reply_count`.
+
 ## Datenqualität
 
 Ein Bluesky-Post wird nur übernommen, wenn mindestens ein Alias beider Teams im

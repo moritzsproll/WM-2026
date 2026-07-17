@@ -1,4 +1,5 @@
 .env
+.DS_Store
 .venv/
 __pycache__/
 .pytest_cache/
@@ -8,5 +9,10 @@ data/raw/*
 data/database/*.db
 data/exports/*.csv
 !data/raw/.gitkeep
+!data/raw/youtube/
+data/raw/youtube/*
+!data/raw/youtube/youtube_videos.csv
+!data/raw/youtube/youtube_comments.csv
+!data/raw/youtube/youtube_video_candidates_report.csv
 !data/database/.gitkeep
 !data/exports/.gitkeep
