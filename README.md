@@ -61,8 +61,12 @@ BLUESKY_APP_PASSWORD=dein-app-passwort
 
 1. `notebooks/01_football_data.ipynb`: Datenbank erstellen und WM-Spiele laden.
 2. `notebooks/02_bluesky.ipynb`: Suchvarianten an einem Match testen.
-3. `notebooks/03_integration.ipynb`: YouTube-CSV-Dateien prüfen und übernehmen.
-4. `notebooks/04_bluesky_batch.ipynb`: erst drei, danach alle beendeten Matches sammeln.
+3. `scripts/collect_youtube_finished_matches.py`: YouTube-Rohdaten für beendete Spiele sammeln.
+4. `scripts/collect_bluesky_raw_finished_matches.py`: Bluesky-Rohdaten für beendete Spiele sammeln.
+5. `scripts/build_database_from_raw.py`: YouTube- und Bluesky-Rohdaten in
+   `data/database/wm_fan_reactions.db` übernehmen.
+6. `notebooks/03_integration.ipynb`: YouTube-CSV-Dateien einzeln prüfen und übernehmen.
+7. `notebooks/04_bluesky_batch.ipynb`: Bluesky direkt über die DB sammeln, wenn keine Raw-CSV-Stufe nötig ist.
 
 Die Batch-Sammlung überspringt bereits vollständig abgeschlossene Matches.
 Fehlgeschlagene oder partielle Läufe werden in `collection_runs` dokumentiert
@@ -106,6 +110,23 @@ Zusätzlich dokumentiert `data/raw/youtube/youtube_video_candidates_report.csv`,
 welche drei Videos pro Spiel ausgewählt wurden. Antworten auf Kommentare werden
 nicht als eigene Zeilen gespeichert; ihre Anzahl steht wie im Datenvertrag
 vorgesehen in `reply_count`.
+
+## Datenbank aus Rohdaten bauen
+
+Die SQLite-Datenbank ist die maßgebliche Arbeitsdatei. Der komplette Import aus
+den vorhandenen Rohdaten läuft so:
+
+```powershell
+python scripts/build_database_from_raw.py
+```
+
+Das Skript liest `data/raw/youtube/` und `data/raw/bluesky/`, ersetzt die
+Plattformdaten in `data/database/wm_fan_reactions.db` und befüllt danach die
+gemeinsame Tabelle `reactions`. CSV-Exports werden nur auf Wunsch erzeugt:
+
+```powershell
+python scripts/build_database_from_raw.py --export-csv
+```
 
 ## Datenqualität
 

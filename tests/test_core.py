@@ -4,6 +4,7 @@ import pandas as pd
 
 from wm_fan_core.aliases import match_queries, seed_default_aliases
 from wm_fan_core.bluesky import promote_valid_posts, store_search_result
+from wm_fan_core.bluesky_import import import_bluesky_raw_files, promote_bluesky_matches
 from wm_fan_core.database import initialize_database
 from wm_fan_core.football import store_world_cup_data
 from wm_fan_core.youtube_import import import_youtube_files
@@ -95,3 +96,54 @@ def test_youtube_import(tmp_path):
     reaction = connection.execute("SELECT * FROM reactions").fetchone()
     assert reaction["platform"] == "youtube"
     assert reaction["match_id"] == 12345
+
+
+def test_bluesky_raw_import(tmp_path):
+    connection = database()
+    store_world_cup_data(connection, sample_payload())
+    seed_default_aliases(connection)
+    posts = pd.DataFrame([{
+        "post_uri": "at://good",
+        "post_cid": "a",
+        "match_id": 12345,
+        "search_query": "Germany Curacao",
+        "text_original": "Germany beats Curacao",
+        "created_at": "2026-06-20T21:00:00Z",
+        "indexed_at": "2026-06-20T21:01:00Z",
+        "author_did": "did:plc:test",
+        "author_handle": "fan.test",
+        "like_count": 2,
+        "reply_count": 1,
+        "repost_count": 0,
+        "quote_count": 0,
+        "collected_at": "2026-07-17T08:00:00Z",
+        "raw_json": "{}",
+    }])
+    hits = pd.DataFrame([{
+        "post_uri": "at://good",
+        "match_id": 12345,
+        "search_query": "Germany Curacao",
+        "collected_at": "2026-07-17T08:00:00Z",
+    }])
+    runs = pd.DataFrame([{
+        "match_id": 12345,
+        "match": "Germany vs Curaçao",
+        "status": "completed",
+        "queries_planned": 1,
+        "requests_made": 1,
+        "api_posts": 1,
+        "unique_posts_for_match": 1,
+        "started_at": "2026-07-17T08:00:00Z",
+        "finished_at": "2026-07-17T08:01:00Z",
+        "error_message": "",
+    }])
+    pp, hp, rp = tmp_path / "posts.csv", tmp_path / "hits.csv", tmp_path / "runs.csv"
+    posts.to_csv(pp, index=False)
+    hits.to_csv(hp, index=False)
+    runs.to_csv(rp, index=False)
+    imported_posts, imported_hits, imported_runs = import_bluesky_raw_files(connection, pp, hp, rp)
+    accepted, rejected = promote_bluesky_matches(connection)
+    assert (imported_posts, imported_hits, imported_runs) == (1, 1, 1)
+    assert (accepted, rejected) == (1, 0)
+    assert connection.execute("SELECT COUNT(*) FROM bluesky_posts_raw").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM reactions WHERE platform='bluesky'").fetchone()[0] == 1
