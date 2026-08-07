@@ -3,3 +3,7 @@ requests>=2.31
 jupyterlab>=4.0
 python-dotenv>=1.0
 pytest>=8.0
+streamlit>=1.36
+spacy>=3.7
+matplotlib>=3.8
+numpy>=1.26

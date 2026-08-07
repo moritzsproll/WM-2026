@@ -314,7 +314,9 @@ def promote_valid_posts(
                 repost_count=excluded.repost_count""",
                 (f"bluesky:{post['post_uri']}", post["post_uri"], match_id,
                  post["text_original"], post["created_at"], post["author_handle"],
-                 post["like_count"], post["reply_count"], post["repost_count"],
+                 # Bluesky liefert vereinzelt negative Zaehler (beobachtet: reply_count -1) --
+                 # die reactions-Tabelle verlangt >= 0, daher hier an der Grenze normalisiert.
+                 max(0, post["like_count"]), max(0, post["reply_count"]), max(0, post["repost_count"]),
                  post["matched_query"], post["collected_at"]),
             )
             reaction_id = f"bluesky:{post['post_uri']}"

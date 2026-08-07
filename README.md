@@ -140,6 +140,72 @@ Automatisch gepflegt werden offizielle Teamnamen, Kürzel, akzentfreie Varianten
 und einige verbreitete lokale Namen. Weitere Aliase können über
 `contracts/team_aliases_additional.csv` ergänzt werden.
 
+## NLP-Pipeline (Sentiment, Emotion, Themen)
+
+Alle drei Verfahren sind mehrsprachige Transformer-Modelle (kein
+Übersetzungsschritt) und laufen als eigene Precompute-Skripte, die ihre
+Ergebnisse versioniert in SQLite ablegen (`sentiment_method` /
+`emotion_method` / `topic_method`), damit ältere Verfahren nicht überschrieben
+werden.
+
+| Analyse | Modell | Begründung |
+|---|---|---|
+| Sentiment | `cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual` | Auf Social-Media-Text trainiert, ~8 Sprachen |
+| Emotion | `MilaNLProc/xlm-emo-t` | Gleiche XLM-T-Architektur wie Sentiment, aber nur 4 Klassen (Freude/Wut/Angst/Trauer), keine "neutral"-Klasse -- unterhalb `EMOTION_CONFIDENCE_THRESHOLD` wird auf `no_emotion` gemappt |
+| Themen | BERTopic + `paraphrase-multilingual-MiniLM-L12-v2` | TF-IDF-Clustering wuerde Sprachen nicht gemeinsam behandeln; semantische Embeddings schon |
+| Sprache | fastText `lid.176` | Schnell, offline, keine API-Abhaengigkeit |
+
+Diese Modelle brauchen `torch`/`transformers`/`bertopic`, die auf sehr neuen
+Python-Versionen (getestet: 3.14) keine stabilen Wheels haben. Separates
+venv mit **Python 3.12** einrichten:
+
+```powershell
+python3.12 -m venv .venv312
+.\.venv312\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install torch transformers sentencepiece fasttext bertopic sentence-transformers wordcloud stopwordsiso
+```
+
+fastText-Sprachmodell einmalig herunterladen (liegt unter `models/`, ist
+gitignored):
+
+```powershell
+curl -o models/lid.176.ftz https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz
+```
+
+Alle drei Analysen auf der gesamten Datenbank berechnen (laeuft je nach
+Textmenge mehrere Stunden, daher am besten nacheinander bzw. im Hintergrund):
+
+```powershell
+python scripts/precompute_sentiment_ml.py
+python scripts/precompute_emotion_ml.py
+python scripts/precompute_topics_ml.py
+```
+
+Torschützenkönig-KPI aktualisieren (eigener football-data.org-Endpunkt
+`/v4/competitions/WC/scorers`, getrennt vom Match-Endpunkt, der keine
+Scorer-Daten liefert):
+
+```powershell
+python scripts/update_top_scorers.py
+```
+
+## Dashboard
+
+Das Streamlit-Dashboard liest direkt aus `data/database/wm_fan_reactions.db`
+und hat 5 Reiter: **Overview** (KPIs, Reaktionsverlauf mit Turnier-Meilensteinen,
+Turnierbaum -- unabhängig von den Filtern) sowie **Sentimentanalyse**,
+**Emotionserkennung**, **Themenanalyse** und **Word Cloud** (gemeinsam gefiltert
+über Plattform, Turnierphase, Team und Spiel in der Seitenleiste).
+
+```powershell
+streamlit run dashboard/app.py
+```
+
+Ohne das optionale `watchdog`-Paket erkennt Streamlit Codeänderungen nicht
+zuverlässig automatisch -- nach Dashboard-Änderungen ggf. manuell neu starten
+oder vorher `pip install watchdog` ausführen.
+
 ## Tests
 
 ```powershell

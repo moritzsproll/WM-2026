@@ -7,6 +7,7 @@ from wm_fan_core.bluesky import promote_valid_posts, store_search_result
 from wm_fan_core.bluesky_import import import_bluesky_raw_files, promote_bluesky_matches
 from wm_fan_core.database import initialize_database
 from wm_fan_core.football import store_world_cup_data
+from wm_fan_core.sentiment import score_match_texts
 from wm_fan_core.youtube_import import import_youtube_files
 
 
@@ -147,3 +148,17 @@ def test_bluesky_raw_import(tmp_path):
     assert (accepted, rejected) == (1, 0)
     assert connection.execute("SELECT COUNT(*) FROM bluesky_posts_raw").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM reactions WHERE platform='bluesky'").fetchone()[0] == 1
+
+
+def test_team_perspective_sentiment():
+    scored = score_match_texts(
+        ["Germany destroyed Curacao"],
+        ["Germany|||Deutschland|||GER"],
+        ["Curaçao|||Curacao|||CUW"],
+        ["home"],
+    )
+    row = scored.iloc[0]
+    assert row["home_sentiment_score"] > 0
+    assert row["away_sentiment_score"] < 0
+    assert row["winner_sentiment_score"] == row["home_sentiment_score"]
+    assert row["loser_sentiment_score"] == row["away_sentiment_score"]

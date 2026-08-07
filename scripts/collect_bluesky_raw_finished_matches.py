@@ -291,10 +291,10 @@ def payload_to_rows(match: MatchRecord, query: str, payload: dict[str, Any], col
             "indexed_at": post.get("indexedAt") or "",
             "author_did": author.get("did") or "",
             "author_handle": author.get("handle") or "",
-            "like_count": str(int(post.get("likeCount") or 0)),
-            "reply_count": str(int(post.get("replyCount") or 0)),
-            "repost_count": str(int(post.get("repostCount") or 0)),
-            "quote_count": str(int(post.get("quoteCount") or 0)),
+            "like_count": str(max(0, int(post.get("likeCount") or 0))),
+            "reply_count": str(max(0, int(post.get("replyCount") or 0))),
+            "repost_count": str(max(0, int(post.get("repostCount") or 0))),
+            "quote_count": str(max(0, int(post.get("quoteCount") or 0))),
             "collected_at": collected_at,
             "raw_json": json.dumps(post, ensure_ascii=False),
         })
@@ -416,6 +416,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--match-catalog", default="data/exports/match_catalog.csv")
     parser.add_argument("--output-dir", default="data/raw/bluesky")
+    parser.add_argument(
+        "--match-id",
+        action="append",
+        help="Nur bestimmte Match-IDs sammeln; mehrfach nutzbar.",
+    )
     parser.add_argument("--max-pages-per-query", type=int, default=10)
     parser.add_argument("--max-matches", type=int)
     parser.add_argument("--hours-before", type=int, default=24)
@@ -433,6 +438,9 @@ def main() -> int:
     jsonl_path = output_dir / "bluesky_payloads.jsonl"
 
     matches = read_finished_matches(catalog_path)
+    if args.match_id:
+        selected_ids = {str(match_id) for match_id in args.match_id}
+        matches = [match for match in matches if match.match_id in selected_ids]
     if args.max_matches is not None:
         matches = matches[:args.max_matches]
     runs = read_frame_or_empty(runs_path, RUN_COLUMNS)

@@ -515,6 +515,18 @@ def validate_import(videos_path: Path, comments_path: Path, matches: list[MatchR
     from wm_fan_core.database import initialize_database
     from wm_fan_core.youtube_import import import_youtube_files
 
+    match_ids = {str(match.match_id) for match in matches}
+    videos = read_csv_or_empty(videos_path, VIDEO_COLUMNS)
+    target_videos = videos[videos["match_id"].isin(match_ids)]
+    target_video_ids = set(target_videos["video_id"].astype(str))
+    comments = read_csv_or_empty(comments_path, COMMENT_COLUMNS)
+    target_comments = comments[comments["video_id"].isin(target_video_ids)]
+    temp_dir = REPO_ROOT / "data/raw/youtube/.validation"
+    temp_videos_path = temp_dir / "youtube_videos.csv"
+    temp_comments_path = temp_dir / "youtube_comments.csv"
+    write_csv(temp_videos_path, target_videos, VIDEO_COLUMNS)
+    write_csv(temp_comments_path, target_comments, COMMENT_COLUMNS)
+
     connection = sqlite3.connect(":memory:")
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
@@ -539,7 +551,7 @@ def validate_import(videos_path: Path, comments_path: Path, matches: list[MatchR
                 ) VALUES (?, 'WC', 2026, ?, ?, NULL, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?)""",
                 (match.match_id, match.kickoff, match.stage, team_ids[match.home_team_code], team_ids[match.away_team_code], match.status),
             )
-    return import_youtube_files(connection, videos_path, comments_path, require_three_videos=True)
+    return import_youtube_files(connection, temp_videos_path, temp_comments_path, require_three_videos=True)
 
 
 def main() -> int:
@@ -548,6 +560,12 @@ def main() -> int:
     parser.add_argument("--videos-out", default="data/raw/youtube/youtube_videos.csv")
     parser.add_argument("--comments-out", default="data/raw/youtube/youtube_comments.csv")
     parser.add_argument("--candidate-report", default="data/raw/youtube/youtube_video_candidates_report.csv")
+    parser.add_argument(
+        "--match-id",
+        action="append",
+        type=int,
+        help="Nur bestimmte Match-IDs sammeln; mehrfach nutzbar.",
+    )
     parser.add_argument("--discover-only", action="store_true")
     parser.add_argument("--skip-comments", action="store_true")
     args = parser.parse_args()
@@ -560,6 +578,9 @@ def main() -> int:
     report_path = project_path(args.candidate_report)
 
     matches = read_match_catalog(match_catalog)
+    if args.match_id:
+        selected_ids = set(args.match_id)
+        matches = [match for match in matches if match.match_id in selected_ids]
     if not matches:
         raise CollectionError("Keine FINISHED-Spiele im Match-Katalog gefunden.")
     earliest = min(match.kickoff_dt for match in matches) - timedelta(days=2)

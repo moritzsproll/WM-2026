@@ -1,0 +1,8 @@
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data/database:/app/data/database:ro

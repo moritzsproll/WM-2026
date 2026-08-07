@@ -60,6 +60,55 @@ def fetch_world_cup_matches(api_key: str | None = None, season: int | None = Non
     return response.json()
 
 
+def fetch_top_scorers(
+    api_key: str | None = None,
+    competition: str = "WC",
+    season: int | None = None,
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    """Ruft die Torschuetzenliste ueber den dedizierten scorers-Endpunkt ab.
+
+    Der Match-Detail-Endpunkt liefert in diesem Tarif kein goals/scorer-Array
+    (getestet); /v4/competitions/{code}/scorers existiert separat und
+    funktioniert. Wirft RuntimeError mit verstaendlicher Meldung bei
+    Rate-Limit, fehlenden Rechten oder Netzwerkproblemen, statt still zu
+    scheitern.
+    """
+    params: dict[str, Any] = {"limit": limit}
+    if season is not None:
+        params["season"] = season
+    try:
+        response = requests.get(
+            f"{BASE_URL}/competitions/{competition}/scorers",
+            headers={"X-Auth-Token": api_key or get_api_key()},
+            params=params,
+            timeout=30,
+        )
+    except requests.exceptions.Timeout as error:
+        raise RuntimeError("Football-API: Zeitüberschreitung beim Abruf der Torschützenliste.") from error
+    except requests.exceptions.ConnectionError as error:
+        raise RuntimeError("Football-API: Keine Verbindung möglich (Netzwerkproblem).") from error
+
+    if response.status_code == 403:
+        raise RuntimeError("Football-API: Zugriff verweigert. Schlüssel oder Tarif prüfen.")
+    if response.status_code == 429:
+        raise RuntimeError("Football-API: Anfragegrenze erreicht. Später erneut versuchen.")
+    response.raise_for_status()
+
+    scorers = response.json().get("scorers", [])
+    return [
+        {
+            "rank": index + 1,
+            "player_name": (entry.get("player") or {}).get("name"),
+            "team_name": (entry.get("team") or {}).get("name"),
+            "goals": entry.get("goals"),
+            "assists": entry.get("assists"),
+            "played_matches": entry.get("playedMatches"),
+        }
+        for index, entry in enumerate(scorers)
+    ]
+
+
 def save_raw_payload(payload: dict[str, Any], directory: str | Path = "data/raw/football") -> Path:
     output = Path(directory)
     output.mkdir(parents=True, exist_ok=True)
